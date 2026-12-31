@@ -1,4 +1,4 @@
-import { PLAN } from './plan.js';
+import { PLAN, PREP, seance } from './plan.js';
 import * as E from './engine.js';
 
 const KEY = 'sport-planning';
@@ -11,7 +11,7 @@ try { db = { ...db, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* pre
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* stockage indisponible */ } };
 
 const today = () => (db.start === null ? -1 : E.dayIndex(db.start, Date.now()));
-let sel = Math.min(27, Math.max(0, today()));
+let sel = Math.min(27, Math.max(-PREP.length, today()));
 let inSession = false;
 let lastBeep = null;
 
@@ -48,7 +48,7 @@ async function syncWakeLock() {
 // ---- Affichage
 const svg = (d) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const CHECK = svg('M4 13l5 5L20 7');
-const when = (d) => `${JOURS[d % 7]}, semaine ${Math.floor(d / 7) + 1}`;
+const when = (d) => `${JOURS[(d + 7) % 7]}, ${d < 0 ? 'préparation' : `semaine ${Math.floor(d / 7) + 1}`}`;
 const kmTxt = (n) => String(n).replace('.', ',') + ' km';
 
 /** Anneau : `parts` segments. part = remplissage 0..1 si un seul, sinon nombre de segments pleins. */
@@ -71,13 +71,16 @@ function welcome() {
 }
 
 function home() {
-  const t = today(), s = PLAN[sel], nb = PLAN.filter((d, i) => d.kind !== 'repos' && db.done[i]).length;
+  const t = today(), s = seance(sel), nb = PLAN.filter((d, i) => d.kind !== 'repos' && db.done[i]).length;
   const titre = t < 0 ? `Début dans ${-t} jour${t < -1 ? 's' : ''}` : t > 27 ? 'Programme terminé' : `Semaine ${Math.floor(t / 7) + 1} sur 4`;
-  const cells = PLAN.map((d, i) => {
+  const cell = (d, i) => {
     const done = d.kind !== 'repos' && db.done[i];
     return `<button class="cell ${i === sel ? 'sel' : ''} ${i === t ? 'today' : ''}" data-a="pick" data-v="${i}" aria-pressed="${i === sel}"
       aria-label="${when(i)} : ${d.name}${done ? ', fait' : ''}${i === t ? ', aujourd\'hui' : ''}"><span class="dot ${d.kind} ${done ? 'done' : ''}">${done ? CHECK : ''}</span></button>`;
-  }).join('');
+  };
+  // La ligne de préparation disparaît une fois le programme commencé.
+  const prep = t < 0 ? `<span class="prep">Préparation</span>${PREP.map((d, k) => cell(d, k - PREP.length)).join('')}` : '';
+  const cells = prep + PLAN.map(cell).join('');
   // Dernière distance notée avant ce footing, pour l'objectif « même distance » ou « plus loin ».
   const prev = s.km ? Object.keys(db.km).map(Number).filter((d) => d < sel).sort((a, b) => b - a)[0] : undefined;
   const infos = [
@@ -97,7 +100,7 @@ function home() {
 }
 
 function session() {
-  const c = db.cur, s = PLAN[c.d], b = s.blocks[c.b], t = c.t;
+  const c = db.cur, s = seance(c.d), b = s.blocks[c.b], t = c.t;
   const wrap = (body, rest) => `<main class="session ${s.kind} ${rest ? 'rest' : ''}">
     <button class="back" data-a="back">Retour</button><h1>${b ? b.name : s.name}</h1>${body}</main>`;
 
@@ -146,12 +149,12 @@ const nextBlock = () => { db.cur = { ...db.cur, b: db.cur.b + 1, n: 0, t: null }
 /** Fin d'un minuteur : un bloc « timer » passe au suivant, sinon on revient aux exercices. */
 function setTimer(t) {
   db.cur.t = t;
-  if (!t && PLAN[db.cur.d].blocks[db.cur.b].type === 'timer') nextBlock();
+  if (!t && seance(db.cur.d).blocks[db.cur.b].type === 'timer') nextBlock();
 }
 const startSteps = (steps) => { lastBeep = null; db.cur.t = E.startTimer(steps, Date.now()); };
 
 const actions = {
-  start: (v) => { db.start = v; sel = Math.min(27, Math.max(0, today())); },
+  start: (v) => { db.start = v; sel = Math.min(27, Math.max(-PREP.length, today())); },
   pick: (v) => { sel = v; },
   mark: () => { if (db.done[sel]) delete db.done[sel]; else db.done[sel] = true; },
   reset: () => {
@@ -165,22 +168,22 @@ const actions = {
     history.pushState({ session: true }, '');
   },
   back: () => history.back(),
-  run: () => startSteps(PLAN[db.cur.d].blocks[db.cur.b].steps),
+  run: () => startSteps(seance(db.cur.d).blocks[db.cur.b].steps),
   hold: (v) => {
-    const x = PLAN[db.cur.d].blocks[db.cur.b].ex[v];
+    const x = seance(db.cur.d).blocks[db.cur.b].ex[v];
     startSteps([{ label: 'En place', s: 5, rest: true }, { label: x.name, s: x.s }]);
   },
   pause: () => startSteps([{ label: 'Récup', s: 60, rest: true }]),
   toggle: () => { db.cur.t = E.toggleTimer(db.cur.t, Date.now()); },
   skip: () => { lastBeep = null; setTimer(E.goTo(db.cur.t, db.cur.t.i + 1, Date.now())); },
   round: () => {
-    const b = PLAN[db.cur.d].blocks[db.cur.b];
+    const b = seance(db.cur.d).blocks[db.cur.b];
     db.cur.n += 1;
     if (db.cur.n >= b.n) nextBlock();
     else startSteps([{ label: 'Récup', s: b.rest, rest: true }]);
   },
   add: (v) => {
-    const b = PLAN[db.cur.d].blocks[db.cur.b];
+    const b = seance(db.cur.d).blocks[db.cur.b];
     db.cur.n = Math.max(0, db.cur.n + v);
     if (db.cur.n >= b.goal) nextBlock();
   },

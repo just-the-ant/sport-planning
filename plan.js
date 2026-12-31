@@ -68,6 +68,37 @@ const longue = (bpm) => ({
 
 const repos = { kind: 'repos', name: 'Récupération', detail: 'Rien à faire, repose-toi.', blocks: [] };
 
+// Les 3 jours avant le premier lundi : on découvre les mouvements, sans forcer.
+export const PREP = [
+  {
+    kind: 'renfo', name: 'Découverte',
+    detail: '2 tours tranquilles : 10 squats, 10 crunchs, 10 shoulder taps, 5 dips, 5 pompes (sur les genoux si besoin).',
+    blocks: [{
+      type: 'rounds', name: 'Découverte', n: 2, rest: 90,
+      ex: [
+        { name: 'Air squats', reps: 10 }, { name: 'Crunchs', reps: 10 }, { name: 'Shoulder taps', reps: 10 },
+        { name: 'Dips sur chaise', reps: 5 }, { name: 'Pompes', reps: 5 },
+      ],
+    }],
+  },
+  {
+    kind: 'course', name: 'Marche et course',
+    detail: '28 min : 5 × 2 min de course très lente, avec 2 min de marche entre chaque. Tu dois pouvoir parler.',
+    blocks: [{
+      type: 'timer', name: 'Marche et course',
+      steps: [
+        recup('Marche', 5 * MIN),
+        ...Array.from({ length: 5 }, (_, i) => [
+          effort(`Course ${i + 1} sur 5`, 2 * MIN),
+          ...(i < 4 ? [recup('Marche', 2 * MIN)] : []),
+        ]).flat(),
+        recup('Marche', 5 * MIN),
+      ],
+    }],
+  },
+  { kind: 'repos', name: 'Récupération', detail: 'Repos, pour attaquer lundi en forme.', blocks: [] },
+];
+
 export const PLAN = [
   // Semaine 1
   jambes, footing('Objectif : 5 km si possible.'), repos, fractionne(3), fullBody(40), repos, longue(160),
@@ -82,3 +113,6 @@ export const PLAN = [
   repos, footing('Objectif : la même distance qu\'en semaine 3.'), repos, fractionne(3),
   total('Renforcement', 'Pompes', 70, '70 pompes au total, à répartir. Sur les genoux si besoin.'), repos, longue(155),
 ];
+
+/** Séance du jour d : 0 à 27 pour le programme, -3 à -1 pour la préparation. */
+export const seance = (d) => (d < 0 ? PREP[d + PREP.length] : PLAN[d]);

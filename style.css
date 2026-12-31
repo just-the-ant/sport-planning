@@ -72,3 +72,4 @@ header p { color: var(--soft); }
 .welcome { justify-content: center; gap: 14px; }
 .welcome p { margin-bottom: 12px; color: var(--soft); font-size: 19px; }
 .session:has(.list) .ring { width: min(250px, 66vw, 27dvh); }
+.prep { grid-column: span 4; align-self: center; font-weight: 600; color: var(--soft); }

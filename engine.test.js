@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAN } from './plan.js';
+import { PLAN, PREP, seance } from './plan.js';
 import * as E from './engine.js';
 
 const total = (d) => PLAN[d].blocks[0].steps.reduce((a, s) => a + s.s, 0);
@@ -39,3 +39,10 @@ test('jours : lundi, dimanche et changement d’heure', () => {
   assert.equal(E.dayIndex(new Date(2027, 2, 22), new Date(2027, 2, 29, 0, 5)), 7);
 });
 test('horloge', () => { assert.equal(E.clock(60000), '1:00'); assert.equal(E.clock(100), '0:01'); });
+test('préparation : 3 jours avant le lundi, 28 min de marche et course', () => {
+  assert.equal(PREP.length, 3);
+  assert.equal(seance(-3).name, 'Découverte');
+  assert.equal(seance(-1).kind, 'repos');
+  assert.equal(seance(-2).blocks[0].steps.reduce((a, s) => a + s.s, 0), 28 * 60);
+  assert.equal(seance(0), PLAN[0]);
+});
